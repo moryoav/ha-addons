@@ -316,6 +316,29 @@ That helper must contain a valid JSON array of strings.
 A vote arrives in `new_whatsapp_message` with a `message.pollUpdateMessage`
 object whose `pollCreationMessageKey.id` matches the sent poll's message ID.
 
+### Limit a poll to one answer
+
+Set `selectableCount: 1` inside `data.body.poll` to let each voter select
+only one option.
+
+```yaml
+action: whatsapp.send_message
+data:
+  clientId: default
+  to: 120363000000000000@g.us
+  body:
+    poll:
+      name: Send the weekly report?
+      values:
+        - "Yes"
+        - "No"
+      selectableCount: 1
+```
+
+In the visual editor, choose **Custom YAML** as the message type and paste
+only the `poll:` block, including `selectableCount`. Set the account and
+recipient in the action's other fields.
+
 ## React to a poll vote
 
 The event for a vote also carries a `poll_vote`

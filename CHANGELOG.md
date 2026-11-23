@@ -6,6 +6,7 @@ All notable changes to this repository are documented here.
 
 - Documented the editor-generated YAML for each supported message type
   alongside its legacy YAML example.
+- Documented how to create a single-choice WhatsApp poll using YAML.
 
 ## 3.5.0
 
