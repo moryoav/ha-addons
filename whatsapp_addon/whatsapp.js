@@ -61,6 +61,9 @@ const DIRECT_JID_PATTERNS = [
 const isPlainObject = (value) =>
   !!value && typeof value === "object" && !Array.isArray(value);
 
+const isSocketVersion = (version) =>
+  Array.isArray(version) && version.length === 3 && version.every(Number.isInteger);
+
 const USER_JID_PATTERN = /^[1-9]\d{4,14}@s\.whatsapp\.net$/;
 const LID_JID_PATTERN = /^[1-9]\d{4,30}@lid$/;
 const GROUP_JID_PATTERN = /^\d[\d-]{3,62}\d@g\.us$/;
@@ -361,6 +364,7 @@ class WhatsappClient extends EventEmitter {
     const {
       default: makeWASocket,
       fetchLatestBaileysVersion,
+      fetchLatestWaWebVersion,
       useMultiFileAuthState,
       proto,
     } = baileys;
@@ -372,15 +376,22 @@ class WhatsappClient extends EventEmitter {
       throw new WhatsappProtocolError();
     }
 
-    const versionResult = await fetchLatestBaileysVersion({ timeout: QUERY_TIMEOUT_MS });
-    if (stops !== this.#stops) return;
-    if (
-      !versionResult ||
-      !Array.isArray(versionResult.version) ||
-      versionResult.version.length !== 3 ||
-      !versionResult.version.every(Number.isInteger)
-    ) {
-      throw new WhatsappProtocolError();
+    let version;
+    const hasLiveLookup = typeof fetchLatestWaWebVersion === "function";
+    // Keep both lookups within the existing budget for fresh phone pairing.
+    const lookupTimeout = hasLiveLookup ? QUERY_TIMEOUT_MS / 2 : QUERY_TIMEOUT_MS;
+    if (hasLiveLookup) {
+      const live = await fetchLatestWaWebVersion({ timeout: lookupTimeout }).catch(() => undefined);
+      if (stops !== this.#stops) return;
+      if (live?.isLatest === true && isSocketVersion(live.version)) {
+        version = live.version;
+      }
+    }
+    if (!version) {
+      const fallback = await fetchLatestBaileysVersion({ timeout: lookupTimeout });
+      if (stops !== this.#stops) return;
+      if (!isSocketVersion(fallback?.version)) throw new WhatsappProtocolError();
+      version = fallback.version;
     }
 
     const authResult = await useMultiFileAuthState(this.#path);
@@ -422,7 +433,7 @@ class WhatsappClient extends EventEmitter {
     if (stops !== this.#stops) return;
     const browser = ["Home Assistant", "Chrome", "20.0.04"];
     const socket = (this.#conn = makeWASocket({
-      version: versionResult.version,
+      version,
       auth: authResult.state,
       syncFullHistory: false,
       markOnlineOnConnect: !this.#offline,

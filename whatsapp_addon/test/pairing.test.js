@@ -266,10 +266,10 @@ test("a stop or logout before the fresh QR ends a phone request at once", async 
 });
 
 /** Fall back to Baileys' bundled version before a fresh phone handshake times out. */
-test("a stalled version lookup cannot strand a fresh phone pairing connection", async (t) => {
+test("stalled version lookups cannot strand a fresh phone pairing connection", async (t) => {
   const fixture = await clientFixture(t);
   const axios = (await import("axios")).default;
-  const { fetchLatestBaileysVersion } = await import("@whiskeysockets/baileys");
+  const { fetchLatestBaileysVersion, fetchLatestWaWebVersion } = await import("@whiskeysockets/baileys");
   const requests = [];
   t.mock.timers.enable({ apis: ["setTimeout"] });
   t.mock.method(axios, "get", (url, options) => {
@@ -279,14 +279,20 @@ test("a stalled version lookup cannot strand a fresh phone pairing connection", 
     });
   });
   fixture.baileys.fetchLatestBaileysVersion = fetchLatestBaileysVersion;
+  fixture.baileys.fetchLatestWaWebVersion = fetchLatestWaWebVersion;
   fixture.sockets[0].ev.emit("connection.update", { qr: "first-fictional-qr" });
   const request = fixture.client.requestPairingCode(PHONE);
   const settled = request.then((code) => ({ code }), (error) => ({ error }));
   try {
     await waitFor(() => requests.length === 1);
-    assert.equal(requests[0].options.timeout, QUERY_TIMEOUT_MS);
+    assert.equal(requests[0].url, "https://web.whatsapp.com/sw.js");
+    assert.ok(requests[0].options.timeout > 0);
+    t.mock.timers.tick(requests[0].options.timeout);
+    await waitFor(() => requests.length === 2);
+    assert.match(requests[1].url, /^https:\/\/raw\.githubusercontent\.com\/WhiskeySockets\/Baileys\//);
+    assert.equal(requests[0].options.timeout + requests[1].options.timeout, QUERY_TIMEOUT_MS);
     assert.ok(QUERY_TIMEOUT_MS < 15_000);
-    t.mock.timers.tick(QUERY_TIMEOUT_MS);
+    t.mock.timers.tick(requests[1].options.timeout);
     await waitFor(() => fixture.sockets.length === 2);
     fixture.sockets[1].ev.emit("connection.update", { qr: "fallback-version-fictional-qr" });
     assert.equal((await settled).code, "ABCD-1234");

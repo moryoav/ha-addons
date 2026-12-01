@@ -1,3 +1,15 @@
+## 3.5.1
+
+- **Important update.** Update the WhatsApp add-on to keep sending and receiving
+  messages in Home Assistant. Earlier versions stop working when WhatsApp
+  rejects their outdated connection version with error `405`.
+- Fixed the `405` reconnect loop by fetching the current WhatsApp Web version
+  before connecting with the saved pairing.
+
+Find this app useful? Please consider
+[starring the GitHub repository](https://github.com/moryoav/ha-addons).
+It helps other users find it more easily.
+
 ## 3.5.0
 
 - Aligned the app version with the integration release that adds the message

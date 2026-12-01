@@ -2,11 +2,20 @@
 
 All notable changes to this repository are documented here.
 
-## Unreleased
+## 3.5.1
 
+- **Important update.** Update the WhatsApp add-on to keep sending and receiving
+  messages in Home Assistant. Earlier versions stop working when WhatsApp
+  rejects their outdated connection version with error `405`.
+- Fixed the `405` reconnect loop by fetching the current WhatsApp Web version
+  before connecting with the saved pairing.
 - Documented the editor-generated YAML for each supported message type
   alongside its legacy YAML example.
 - Documented how to create a single-choice WhatsApp poll using YAML.
+
+Find this app useful? Please consider
+[starring the GitHub repository](https://github.com/moryoav/ha-addons).
+It helps other users find it more easily.
 
 ## 3.5.0
 

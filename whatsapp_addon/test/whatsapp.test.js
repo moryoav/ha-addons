@@ -26,6 +26,8 @@ const createHarness = async ({
   downloadMediaMessage,
   configureSocket,
   eventEmitter,
+  fetchLatestBaileysVersion = async () => ({ version: [2, 3000, 1] }),
+  fetchLatestWaWebVersion,
   sessionPath = "session-test",
   account,
 } = {}) => {
@@ -79,7 +81,8 @@ const createHarness = async ({
       calls.socketOptions.push(options);
       return socket;
     },
-    fetchLatestBaileysVersion: async () => ({ version: [2, 3000, 1] }),
+    fetchLatestBaileysVersion,
+    fetchLatestWaWebVersion,
     useMultiFileAuthState: async () => ({
       state: { creds: account ? { me: { id: account } } : {}, keys: {} },
       saveCreds: async () => {},
@@ -320,6 +323,36 @@ test("the installed runtime Baileys dependency is exactly 6.7.23", async () => {
   const baileys = await import("@whiskeysockets/baileys");
   assert.equal(typeof baileys.default, "function");
   assert.equal(typeof baileys.fetchLatestBaileysVersion, "function");
+  assert.equal(typeof baileys.fetchLatestWaWebVersion, "function");
+});
+
+test("a saved session advertises the live WhatsApp Web version", async (t) => {
+  const axios = (await import("axios")).default;
+  const { fetchLatestWaWebVersion } = await import("@whiskeysockets/baileys");
+  const legacyLookup = t.mock.fn(async () => ({ version: [2, 3000, 1] }));
+  t.mock.method(axios, "get", async (url) => {
+    assert.equal(url, "https://web.whatsapp.com/sw.js");
+    return { data: '"client_revision": 12345' };
+  });
+  const { client, calls } = await createHarness({
+    account: FICTIONAL_JID,
+    fetchLatestBaileysVersion: legacyLookup,
+    fetchLatestWaWebVersion,
+  });
+  t.after(() => client.disconnect());
+
+  assert.deepEqual(calls.socketOptions[0].version, [2, 3000, 12345]);
+  assert.equal(calls.socketOptions[0].auth.creds.me.id, FICTIONAL_JID);
+  assert.equal(legacyLookup.mock.callCount(), 0);
+});
+
+test("an invalid live WhatsApp Web version falls back to the Baileys version", async (t) => {
+  const { client, calls } = await createHarness({
+    fetchLatestWaWebVersion: async () => ({ isLatest: true, version: [2, 3000] }),
+  });
+  t.after(() => client.disconnect());
+
+  assert.deepEqual(calls.socketOptions[0].version, [2, 3000, 1]);
 });
 
 test("media detection handles supported messages and wrappers without treating text, quotes or sent messages as downloads", async (t) => {
